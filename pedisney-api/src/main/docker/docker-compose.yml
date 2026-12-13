@@ -1,0 +1,14 @@
+services:
+  disney-db:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: 'disneydb'
+      POSTGRES_USER: 'user'
+      POSTGRES_PASSWORD: 'password'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d disneydb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

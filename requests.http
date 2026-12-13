@@ -1,0 +1,262 @@
+@host = http://localhost:8080/api
+# auth = basic + wachtwoord in base64
+@alice = Basic ZGlzbmV5cnVsZXNAaG90bWFpbC5jb206bXlsaXR0bGVwb255
+@bob = Basic Ym9iQG1haWwuY29tOmJvYnNlY3JldA==
+@wrongPassword = Basic ZGlzbmV5cnVsZXNAaG90bWFpbC5jb206d3Jvbmc=
+@unknownUser = Basic bm9ib2R5QG1haWwuY29tOndoYXRldmVy
+
+### 1. Register alice
+# Verwacht: 201 Created, body met username, email en userId 1 (geen password)
+POST {{host}}/users
+Content-Type: application/json
+
+{"username": "disneyfan1", "email": "disneyrules@hotmail.com", "password": "mylittlepony"}
+
+### 2. Register bob
+# Verwacht: 201 Created, userId 2
+POST {{host}}/users
+Content-Type: application/json
+
+{"username": "bobthefan", "email": "bob@mail.com", "password": "bobsecret"}
+
+### 3. FOUT: e-mailadres bestaat al
+# Verwacht: 400 Bad Request
+POST {{host}}/users
+Content-Type: application/json
+
+{"username": "other", "email": "bob@mail.com", "password": "whatever"}
+
+### 4. FOUT: ongeldig e-mailadres
+# Verwacht: 400 Bad Request, body noemt het veld email
+POST {{host}}/users
+Content-Type: application/json
+
+{"username": "x", "email": "not-an-email", "password": "secret"}
+
+### 5. FOUT: lege username
+# Verwacht: 400 Bad Request, body noemt het veld username
+POST {{host}}/users
+Content-Type: application/json
+
+{"username": "", "email": "x@mail.com", "password": "secret"}
+
+### 6. FOUT: password ontbreekt
+# Verwacht: 400 Bad Request, body noemt het veld password
+POST {{host}}/users
+Content-Type: application/json
+
+{"username": "x", "email": "x@mail.com"}
+
+### ------------------------------------------------------------- ### 
+### ------------------------------------------------------------- ### 
+### ------------------------------------------------------------- ### 
+
+### 7. FOUT: geen login
+# Verwacht: 401 Unauthorized
+PUT {{host}}/users/1
+Content-Type: application/json
+
+{"password": "newsecret"}
+
+### 8. FOUT: verkeerd wachtwoord
+# Verwacht: 401 Unauthorized
+PUT {{host}}/users/1
+Authorization: {{wrongPassword}}
+Content-Type: application/json
+
+{"password": "newsecret"}
+
+### 9. FOUT: onbekende gebruiker
+# Verwacht: 401 Unauthorized
+PUT {{host}}/users/1
+Authorization: {{unknownUser}}
+Content-Type: application/json
+
+{"password": "newsecret"}
+
+### 10. Update: zelfde wachtwoord opnieuw (zodat alice kan blijven inloggen)
+# Verwacht: 200 OK, body met userId 1
+PUT {{host}}/users/1
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"password": "mylittlepony"}
+
+### 11. Update: enkel het eigen e-mailadres opnieuw opgeven
+# Verwacht: 200 OK (zelfde e-mail is toegelaten)
+PUT {{host}}/users/1
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"email": "disneyrules@hotmail.com"}
+
+### 12. FOUT: account van een ander (alice wijzigt bob)
+# Verwacht: 403 Forbidden
+PUT {{host}}/users/2
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"password": "hacked"}
+
+### 13. FOUT: lege body (geen enkel veld)
+# Verwacht: 400 Bad Request
+PUT {{host}}/users/1
+Authorization: {{alice}}
+Content-Type: application/json
+
+{}
+
+### 14. FOUT: ongeldig e-mailadres
+# Verwacht: 400 Bad Request
+PUT {{host}}/users/1
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"email": "not-an-email"}
+
+### 15. FOUT: e-mailadres van een andere gebruiker
+# Verwacht: 400 Bad Request
+PUT {{host}}/users/1
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"email": "bob@mail.com"}
+
+### ------------------------------------------------------------- ### 
+### ------------------------------------------------------------- ### 
+### ------------------------------------------------------------- ### 
+
+### 16. Appearance 1: alice ziet Mickey Mouse (alle velden)
+# Verwacht: 201 Created, appearanceId 1, disneyId 4703, parkAttractions ["Fantasmic!", "World of Color"]
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"figure": "Mickey Mouse", "latitude": "50.952883352744976", "longitude": "5.35049098423296", "dateTime": "2026-10-01T10:33:00", "notes": "Mickey was waving at me! For real!"}
+
+### 17. Appearance 2: alice ziet Mickey Mouse opnieuw
+# Verwacht: 201 Created, appearanceId 2, disneyId 4703
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"figure": "Mickey Mouse", "latitude": "50.95", "longitude": "5.35", "dateTime": "2026-10-02T13:50:00", "notes": "Again!"}
+
+### 18. Appearance 3: bob ziet Donald Duck (enkel verplichte velden)
+# Verwacht: 201 Created, appearanceId 3, disneyId 6, notes "" en dateTime = nu
+POST {{host}}/disney/appearance
+Authorization: {{bob}}
+Content-Type: application/json
+
+{"figure": "Donald Duck", "latitude": "50.9", "longitude": "5.3"}
+
+### 19. FOUT: geen login
+# Verwacht: 401 Unauthorized
+POST {{host}}/disney/appearance
+Content-Type: application/json
+
+{"figure": "Mickey Mouse", "latitude": "50.95", "longitude": "5.35"}
+
+### 20. FOUT: figuur bestaat niet exact ("Mickey")
+# Verwacht: 400 Bad Request (geen exacte match met de naam)
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"figure": "Mickey", "latitude": "50.95", "longitude": "5.35"}
+
+### 21. FOUT: figure ontbreekt
+# Verwacht: 400 Bad Request, body noemt het veld figure
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"latitude": "50.95", "longitude": "5.35"}
+
+### 22. FOUT: latitude boven 90
+# Verwacht: 400 Bad Request
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"figure": "Mickey Mouse", "latitude": "95", "longitude": "5.35"}
+
+### 23. FOUT: longitude boven 180
+# Verwacht: 400 Bad Request
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"figure": "Mickey Mouse", "latitude": "50.95", "longitude": "181"}
+
+### 24. FOUT: latitude is geen getal
+# Verwacht: 400 Bad Request
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"figure": "Mickey Mouse", "latitude": "abc", "longitude": "5.35"}
+
+### 25. FOUT: ongeldige dateTime
+# Verwacht: 400 Bad Request
+POST {{host}}/disney/appearance
+Authorization: {{alice}}
+Content-Type: application/json
+
+{"figure": "Mickey Mouse", "latitude": "50.95", "longitude": "5.35", "dateTime": "yesterday"}
+
+### ------------------------------------------------------------- ### 
+### ------------------------------------------------------------- ### 
+### ------------------------------------------------------------- ### 
+
+### 26. Alle appearances (alice)
+# Verwacht: 200 OK, 2 figuren: Mickey Mouse met 2 appearances, Donald Duck met 1
+GET {{host}}/disney/appearance
+Authorization: {{alice}}
+
+### 27. FOUT: alle appearances zonder login
+# Verwacht: 401 Unauthorized
+GET {{host}}/disney/appearance
+
+### 28. Statistieken van alice
+# Verwacht: 200 OK: totalDisneyFiguresSpotted 2, uniqueSpottings 1, averageTimeBetweenSpottings "1 day 3 hours 17 minutes", mostFoundFgures = Mickey Mouse (2x, laatste 2026-10-02T13:50)
+GET {{host}}/users/stats
+Authorization: {{alice}}
+
+### 29. Statistieken van bob
+# Verwacht: 200 OK: total 1, unique 1, averageTimeBetweenSpottings null (maar 1 spotting), mostFoundFgures = Donald Duck (1x)
+GET {{host}}/users/stats
+Authorization: {{bob}}
+
+### 30. FOUT: statistieken zonder login
+# Verwacht: 401 Unauthorized
+GET {{host}}/users/stats
+
+### 31. FOUT: bob verwijdert de appearance van alice
+# Verwacht: 403 Forbidden
+DELETE {{host}}/disney/appearance/1
+Authorization: {{bob}}
+
+### 32. FOUT: onbestaand id
+# Verwacht: 404 Not Found
+DELETE {{host}}/disney/appearance/99
+Authorization: {{alice}}
+
+### 33. FOUT: verwijderen zonder login
+# Verwacht: 401 Unauthorized
+DELETE {{host}}/disney/appearance/1
+
+### 34. alice verwijdert haar appearance 2
+# Verwacht: 200 OK
+DELETE {{host}}/disney/appearance/2
+Authorization: {{alice}}
+
+### 35. FOUT: appearance 2 nog eens verwijderen
+# Verwacht: 404 Not Found (bestaat niet meer)
+DELETE {{host}}/disney/appearance/2
+Authorization: {{alice}}
+
+### 36. Alle appearances na het verwijderen
+# Verwacht: 200 OK: Mickey Mouse nog 1 appearance (id 1), Donald Duck 1
+GET {{host}}/disney/appearance
+Authorization: {{alice}}
