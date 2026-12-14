@@ -31,8 +31,9 @@ public class DisneyApiClient {
     /**
      * Finds a Disney figure by name.
      *
-     * <p>The Disney API searches on part of the name and therefore returns multiple figures. That is why we filter on an exact,
-     * case-sensitive match ourselves. The name is encoded as a URL variable, so spaces and characters such as {@code &} are passed correctly.
+     * <p>The Disney API searches on part of the name and therefore returns multiple figures. 
+     * That is why we filter on an exact, case-sensitive match ourselves. 
+     * The name is encoded as a URL variable, so spaces and characters such as {@code &} are passed correctly.
      *
      * @param name the exact name of the figure
      * @return the figure, or an empty {@link Optional} if there is no exact match
